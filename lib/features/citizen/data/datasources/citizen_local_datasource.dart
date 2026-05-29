@@ -1,0 +1,3 @@
+class CitizenLocalDatasource {
+  const CitizenLocalDatasource();
+}

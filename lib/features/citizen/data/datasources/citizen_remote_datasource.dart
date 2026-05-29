@@ -1,0 +1,3 @@
+class CitizenRemoteDatasource {
+  const CitizenRemoteDatasource();
+}
