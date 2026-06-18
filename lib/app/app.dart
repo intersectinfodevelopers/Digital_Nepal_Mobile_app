@@ -14,8 +14,29 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Platform Mobile',
       theme: AppTheme.lightTheme,
+      scrollBehavior: const _ClampedScrollBehavior(),
       onGenerateRoute: router.onGenerateRoute,
-      initialRoute: AppRouter.homeRoute,
+      initialRoute: AppRouter.splashRoute,
     );
+  }
+}
+
+/// App-wide scroll behaviour that clamps overscroll instead of letting lists
+/// stretch or bounce — keeps the dashboard from feeling "too flexible".
+class _ClampedScrollBehavior extends MaterialScrollBehavior {
+  const _ClampedScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const ClampingScrollPhysics();
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    // Drop the stretch/glow indicator entirely.
+    return child;
   }
 }

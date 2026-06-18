@@ -1,3 +1,4 @@
 class Validators {
-  static bool isNotEmpty(String? value) => value != null && value.trim().isNotEmpty;
+  static bool isNotEmpty(String? value) =>
+      value != null && value.trim().isNotEmpty;
 }
