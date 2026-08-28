@@ -21,10 +21,18 @@ extension WorkStatusX on WorkStatus {
 
 /// A small rounded pill showing a coloured status label.
 class StatusChip extends StatelessWidget {
-  const StatusChip({super.key, required this.status, this.showDot = false});
+  const StatusChip({
+    super.key,
+    required this.status,
+    this.showDot = false,
+    this.labelOverride,
+  });
 
   final WorkStatus status;
   final bool showDot;
+
+  /// Custom text keeping the status colour (e.g. "Synced" on approved-green).
+  final String? labelOverride;
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +55,7 @@ class StatusChip extends StatelessWidget {
             const SizedBox(width: 6),
           ],
           Text(
-            status.label,
+            labelOverride ?? status.label,
             style: TextStyle(
               color: color,
               fontSize: 12,

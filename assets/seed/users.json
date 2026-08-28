@@ -1,0 +1,42 @@
+[
+  {
+    "id": "user-ward1",
+    "username": "ward1_admin",
+    "password": "password",
+    "full_name": "Ward 1 Admin (Naxal)",
+    "role": "WARD_ADMIN",
+    "jurisdiction_type": "WARD",
+    "ward_id": "ward-1",
+    "municipality_id": "mun-ktm"
+  },
+  {
+    "id": "user-ward2",
+    "username": "ward2_admin",
+    "password": "password",
+    "full_name": "Ward 2 Admin (Lazimpat)",
+    "role": "WARD_ADMIN",
+    "jurisdiction_type": "WARD",
+    "ward_id": "ward-2",
+    "municipality_id": "mun-ktm"
+  },
+  {
+    "id": "user-lba",
+    "username": "kathmandu_lba",
+    "password": "password",
+    "full_name": "Kathmandu Local Body Admin",
+    "role": "LOCAL_BODY_ADMIN",
+    "jurisdiction_type": "MUNICIPALITY",
+    "ward_id": null,
+    "municipality_id": "mun-ktm"
+  },
+  {
+    "id": "user-province",
+    "username": "bagmati_province",
+    "password": "password",
+    "full_name": "Bagmati Province Admin",
+    "role": "PROVINCE_ADMIN",
+    "jurisdiction_type": "PROVINCE",
+    "ward_id": null,
+    "municipality_id": null
+  }
+]

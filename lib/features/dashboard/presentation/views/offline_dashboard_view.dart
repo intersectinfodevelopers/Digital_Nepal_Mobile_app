@@ -1,40 +1,87 @@
 import 'package:flutter/material.dart';
 
-import '../../../../app/theme/app_theme.dart';
 import '../../../../app/router/app_router.dart';
+import '../../../../app/theme/app_theme.dart';
+import '../../../../core/constants/enums.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../core/session/session_manager.dart';
+import '../../../../core/sync/sync_engine.dart';
+import '../../../../data/datasources/local/reference_data_service.dart';
+import '../../../../features/citizen/data/datasources/citizen_local_datasource.dart';
 import '../../../../shared/widgets/connectivity_banner.dart';
 import '../../../../shared/widgets/status_chip.dart';
 import '../widgets/stat_card.dart';
 
 /// Field dashboard shown while the device is offline.
-class OfflineDashboardView extends StatelessWidget {
+///
+/// Stats and recent activity are live from the on-device database; the header
+/// timestamp comes from the sync engine. Rebuilds whenever the engine reports
+/// queue or status changes.
+class OfflineDashboardView extends StatefulWidget {
   const OfflineDashboardView({super.key});
 
-  static const List<
-      ({String name, String nid, String type, String time, WorkStatus status})>
-      _activity = [
-    (
-      name: 'Hari Thapa',
-      nid: 'NID: 12***-6****-8****',
-      type: 'Registration',
-      time: '10:22 AM',
-      status: WorkStatus.pending,
-    ),
-    (
-      name: 'Sita Maya Gurung',
-      nid: 'NID: 43***-6****-2****',
-      type: 'Disability Assessement',
-      time: '12:08 AM',
-      status: WorkStatus.approved,
-    ),
-    (
-      name: 'Ratna Karki',
-      nid: 'NID: 23***-3****-1****',
-      type: 'Registration',
-      time: '01:22 PM',
-      status: WorkStatus.rejected,
-    ),
-  ];
+  @override
+  State<OfflineDashboardView> createState() => _OfflineDashboardViewState();
+}
+
+class _OfflineDashboardViewState extends State<OfflineDashboardView> {
+  final CitizenLocalDatasource _local = CitizenLocalDatasource();
+  final ReferenceDataService _reference = ReferenceDataService();
+
+  LocalQueueStats _stats = const LocalQueueStats(
+    registrationsToday: 0,
+    pendingSync: 0,
+    totalRecords: 0,
+  );
+  List<LocalCitizenRecord> _recent = const [];
+  DateTime? _lastSyncedAt;
+
+  /// Who is actually signed in and where — resolved from the session, never
+  /// a static design-mock placeholder.
+  String _identityTitle = '';
+  String _identitySubtitle = '';
+
+  @override
+  void initState() {
+    super.initState();
+    SyncEngine.instance.addListener(_reload);
+    _reload();
+    _loadIdentity();
+  }
+
+  @override
+  void dispose() {
+    SyncEngine.instance.removeListener(_reload);
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final stats = await _local.stats();
+    final recent = await _local.recentRecords(limit: 5);
+    final lastSynced = await SyncEngine.instance.lastSyncedAt();
+    if (!mounted) return;
+    setState(() {
+      _stats = stats;
+      _recent = recent;
+      _lastSyncedAt = lastSynced;
+    });
+  }
+
+  Future<void> _loadIdentity() async {
+    final user = getIt<SessionManager>().currentUser;
+    if (user == null) return;
+    final municipality = await _reference.municipalityName(user.municipalityId);
+    final wardNo = await _reference.wardNumber(user.wardId);
+    if (!mounted) return;
+    setState(() {
+      _identityTitle = switch (user.role) {
+        UserRole.wardAdmin => wardNo != null ? 'Ward $wardNo' : 'Ward Office',
+        UserRole.localBodyAdmin => 'Local Body Admin',
+        _ => user.role.label,
+      };
+      _identitySubtitle = municipality ?? '';
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,140 +89,147 @@ class OfflineDashboardView extends StatelessWidget {
       children: [
         const ConnectivityBanner(isOnline: false),
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
-            children: [
-              // Ward identity.
-              const Text(
-                'Ward 03',
-                style: TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Kummayak Rural Municipality, Panchthar',
-                style: TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: const [
-                  Icon(Icons.history, size: 16, color: AppColors.textMuted),
-                  SizedBox(width: 6),
-                  Text(
-                    'Last synced: Today, 10:42AM',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+          child: RefreshIndicator(
+            onRefresh: _reload,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
+              children: [
+                // Ward identity — who is signed in, whose ward this is.
+                Text(
+                  _identityTitle.isEmpty ? ' ' : _identityTitle,
+                  style: const TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
                   ),
-                ],
-              ),
-              const SizedBox(height: 20),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _identitySubtitle.isEmpty ? ' ' : _identitySubtitle,
+                  style: const TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.history,
+                        size: 16, color: AppColors.textMuted),
+                    const SizedBox(width: 6),
+                    Text(
+                      _lastSyncedAt == null
+                          ? 'Not synced yet'
+                          : 'Last synced: '
+                              '${TimeOfDay.fromDateTime(_lastSyncedAt!).format(context)}',
+                      style: const TextStyle(
+                          color: AppColors.textMuted, fontSize: 13),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
 
-              // Primary actions.
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: Builder(
-                  builder: (context) => ElevatedButton.icon(
-                  onPressed: () => Navigator.of(context)
-                      .pushNamed(AppRouter.registerCitizenRoute),
-                  icon: const Icon(Icons.person_add_alt_1, size: 20),
-                  label: const Text(
-                    'Register Citizen',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.navy,
-                    foregroundColor: AppColors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
+                // Primary actions.
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      await Navigator.of(context)
+                          .pushNamed(AppRouter.registerCitizenRoute);
+                      _reload();
+                    },
+                    icon: const Icon(Icons.person_add_alt_1, size: 20),
+                    label: const Text(
+                      'Register Citizen',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.navy,
+                      foregroundColor: AppColors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ),
                   ),
-                ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: _OutlinedAction(
-                      icon: Icons.list_alt_outlined,
-                      label: 'View Queue',
-                      color: AppColors.navy,
-                      onPressed: () {},
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _OutlinedAction(
-                      icon: Icons.sync,
-                      label: 'Force sync',
-                      color: AppColors.danger,
-                      onPressed: () {},
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              // Metrics.
-              const StatCard(
-                label: 'Registrations Today',
-                value: '12',
-                valueColor: AppColors.navy,
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: const [
-                  Expanded(
-                    child: StatCard(
-                      label: 'Pending Sync',
-                      value: '3',
-                      valueColor: AppColors.warning,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: StatCard(
-                      label: 'Offline Records',
-                      value: '5',
-                      valueColor: AppColors.danger,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
-
-              const _SearchBox(),
-              const SizedBox(height: 24),
-
-              const Text(
-                'RECENT ACTIVITY',
-                style: TextStyle(
-                  color: AppColors.textDark,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.3,
-                ),
-              ),
-              const SizedBox(height: 12),
-              for (final item in _activity) ...[
-                _ActivityCard(
-                  name: item.name,
-                  nid: item.nid,
-                  type: item.type,
-                  time: item.time,
-                  status: item.status,
                 ),
                 const SizedBox(height: 12),
+                // Sync actions live on the online dashboard — while offline,
+                // records simply queue up here for review.
+                SizedBox(
+                  width: double.infinity,
+                  child: _OutlinedAction(
+                    icon: Icons.list_alt_outlined,
+                    label: 'View Queue',
+                    color: AppColors.navy,
+                    onPressed: () async {
+                      await Navigator.of(context)
+                          .pushNamed(AppRouter.syncQueueRoute);
+                      _reload();
+                    },
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Metrics — live from the local database.
+                StatCard(
+                  label: 'Registrations Today',
+                  value: '${_stats.registrationsToday}',
+                  valueColor: AppColors.navy,
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: StatCard(
+                        label: 'Pending Sync',
+                        value: '${_stats.pendingSync}',
+                        valueColor: AppColors.warning,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: StatCard(
+                        label: 'Offline Records',
+                        value: '${_stats.totalRecords}',
+                        valueColor: AppColors.danger,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+
+                const Text(
+                  'RECENT ACTIVITY',
+                  style: TextStyle(
+                    color: AppColors.textDark,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_recent.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 20),
+                    child: Center(
+                      child: Text(
+                        'No registrations yet — tap "Register Citizen" to begin.',
+                        style: TextStyle(
+                            color: AppColors.textMuted, fontSize: 13.5),
+                      ),
+                    ),
+                  )
+                else
+                  for (final record in _recent) ...[
+                    _ActivityCard(record: record),
+                    const SizedBox(height: 12),
+                  ],
               ],
-            ],
+            ),
           ),
         ),
       ],
@@ -194,7 +248,7 @@ class _OutlinedAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final Color color;
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -217,78 +271,25 @@ class _OutlinedAction extends StatelessWidget {
   }
 }
 
-class _SearchBox extends StatelessWidget {
-  const _SearchBox();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'SEARCH CITIZEN',
-            style: TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.3,
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'Name, NID, or Phone...',
-              hintStyle:
-                  const TextStyle(color: AppColors.textMuted, fontSize: 14),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              suffixIcon:
-                  const Icon(Icons.search, color: AppColors.danger, size: 22),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppColors.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-                borderSide: const BorderSide(color: AppColors.navy, width: 1.5),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _ActivityCard extends StatelessWidget {
-  const _ActivityCard({
-    required this.name,
-    required this.nid,
-    required this.type,
-    required this.time,
-    required this.status,
-  });
+  const _ActivityCard({required this.record});
 
-  final String name;
-  final String nid;
-  final String type;
-  final String time;
-  final WorkStatus status;
+  final LocalCitizenRecord record;
 
   @override
   Widget build(BuildContext context) {
+    final WorkStatus chip = switch (record.syncStatus) {
+      'synced' => WorkStatus.approved,
+      'failed' || 'conflict' => WorkStatus.rejected,
+      _ => WorkStatus.pending,
+    };
+    final String label = switch (record.syncStatus) {
+      'synced' => 'Synced',
+      'failed' => 'Failed',
+      'conflict' => 'Conflict',
+      _ => 'Pending',
+    };
+
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
@@ -315,7 +316,7 @@ class _ActivityCard extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                name,
+                                record.nameEn,
                                 style: const TextStyle(
                                   color: AppColors.textDark,
                                   fontSize: 16,
@@ -324,7 +325,7 @@ class _ActivityCard extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                nid,
+                                'Citizenship: ${record.citizenshipNoNorm}',
                                 style: const TextStyle(
                                   color: AppColors.textMuted,
                                   fontSize: 13,
@@ -333,7 +334,10 @@ class _ActivityCard extends StatelessWidget {
                             ],
                           ),
                         ),
-                        StatusChip(status: status),
+                        StatusChip(
+                          status: chip,
+                          labelOverride: label,
+                        ),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -342,15 +346,16 @@ class _ActivityCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          type,
-                          style: const TextStyle(
+                        const Text(
+                          'Registration',
+                          style: TextStyle(
                             color: AppColors.textMuted,
                             fontSize: 13,
                           ),
                         ),
                         Text(
-                          time,
+                          TimeOfDay.fromDateTime(record.createdAt)
+                              .format(context),
                           style: const TextStyle(
                             color: AppColors.textMuted,
                             fontSize: 13,

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../shared/widgets/labeled_text_field.dart';
 import '../../../../shared/widgets/primary_button.dart';
+import 'otp_verification_screen.dart';
 
 /// Password-reset request screen reached from the "Forgot password?" link.
 class ForgotPasswordScreen extends StatefulWidget {
@@ -24,9 +26,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   void _onSendResetLink() {
-    // No backend yet: acknowledge and return to login.
+    // No backend yet: acknowledge, then move to OTP verification.
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Password reset link sent.')),
+      const SnackBar(content: Text('Verification code sent.')),
+    );
+    Navigator.of(context).pushNamed(
+      AppRouter.otpRoute,
+      arguments: const OtpArgs(sentTo: '+977 98XXXXXXX12'),
     );
   }
 

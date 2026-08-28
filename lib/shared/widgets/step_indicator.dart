@@ -35,6 +35,8 @@ class StepIndicator extends StatelessWidget {
                   index: i,
                   isDone: i < currentStep,
                   isCurrent: i == currentStep,
+                  // Compact nodes when many steps must fit one row.
+                  size: totalSteps > 6 ? 22 : 28,
                 ),
                 if (i != totalSteps - 1)
                   Expanded(
@@ -74,18 +76,20 @@ class _StepNode extends StatelessWidget {
     required this.index,
     required this.isDone,
     required this.isCurrent,
+    this.size = 28,
   });
 
   final int index;
   final bool isDone;
   final bool isCurrent;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final bool active = isDone || isCurrent;
     return Container(
-      width: 28,
-      height: 28,
+      width: size,
+      height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         color: active ? AppColors.navy : AppColors.white,
@@ -96,12 +100,12 @@ class _StepNode extends StatelessWidget {
         ),
       ),
       child: isDone
-          ? const Icon(Icons.check, size: 16, color: AppColors.white)
+          ? Icon(Icons.check, size: size * 0.55, color: AppColors.white)
           : Text(
               '${index + 1}',
               style: TextStyle(
                 color: active ? AppColors.white : AppColors.textMuted,
-                fontSize: 13,
+                fontSize: size * 0.45,
                 fontWeight: FontWeight.w700,
               ),
             ),

@@ -1,14 +1,30 @@
 import 'package:flutter/material.dart';
 
+import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/constants/enums.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../core/session/session_manager.dart';
+import '../../../../core/sync/sync_engine.dart';
+import '../../../../data/datasources/local/reference_data_service.dart';
+import '../../../../features/citizen/data/datasources/citizen_local_datasource.dart';
 import '../../../../shared/widgets/status_chip.dart';
 import '../widgets/section_header.dart';
 import '../widgets/stat_card.dart';
 
 /// Connected dashboard for a municipality office.
-class OnlineDashboardView extends StatelessWidget {
+///
+/// Census collection is available online too (doc §7.2 step 9: online branch
+/// POSTs directly to the server) — the same Register Citizen wizard is
+/// launched from here; only the submission path differs.
+class OnlineDashboardView extends StatefulWidget {
   const OnlineDashboardView({super.key});
 
+  @override
+  State<OnlineDashboardView> createState() => _OnlineDashboardViewState();
+}
+
+class _OnlineDashboardViewState extends State<OnlineDashboardView> {
   static const List<({String title, String subtitle})> _approvals = [
     (title: 'Citizen Registration', subtitle: 'Ward 18  •  Application #412'),
     (title: 'Disability Assessement', subtitle: 'Ward 08  •  Application #823'),
@@ -19,18 +35,166 @@ class OnlineDashboardView extends StatelessWidget {
     (name: 'Purna Gurung', type: 'Edit ID Card', time: 'Submitted 7 hours ago'),
   ];
 
+  final CitizenLocalDatasource _local = CitizenLocalDatasource();
+  final ReferenceDataService _reference = ReferenceDataService();
+  LocalQueueStats _stats = const LocalQueueStats(
+    registrationsToday: 0,
+    pendingSync: 0,
+    totalRecords: 0,
+  );
+
+  /// Who is actually signed in and where — "Ward 1 Officer" of
+  /// "Kathmandu Metropolitan City", not a static design-mock label.
+  String _identityTitle = '';
+  String _identitySubtitle = '';
+
+  @override
+  void initState() {
+    super.initState();
+    SyncEngine.instance.addListener(_reload);
+    _reload();
+    _loadIdentity();
+  }
+
+  @override
+  void dispose() {
+    SyncEngine.instance.removeListener(_reload);
+    super.dispose();
+  }
+
+  Future<void> _reload() async {
+    final stats = await _local.stats();
+    if (!mounted) return;
+    setState(() => _stats = stats);
+  }
+
+  Future<void> _loadIdentity() async {
+    final user = getIt<SessionManager>().currentUser;
+    if (user == null) return;
+    final municipality = await _reference.municipalityName(user.municipalityId);
+    final wardNo = await _reference.wardNumber(user.wardId);
+    if (!mounted) return;
+    setState(() {
+      _identityTitle = switch (user.role) {
+        UserRole.wardAdmin =>
+          wardNo != null ? 'Ward $wardNo Officer' : 'Ward Officer',
+        UserRole.localBodyAdmin => 'Local Body Admin',
+        _ => user.role.label,
+      };
+      _identitySubtitle = municipality ?? '';
+    });
+  }
+
+  Future<void> _syncNow() async {
+    final result = await SyncEngine.instance.syncNow();
+    if (!mounted) return;
+    final message = result == null
+        ? 'Nothing to sync.'
+        : result.hasFailures
+            ? 'Sync failed — records kept for retry.'
+            : '${result.succeeded} record(s) synced.';
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const _OfficeHeader(),
+        _OfficeHeader(title: _identityTitle, subtitle: _identitySubtitle),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 20, 16, 24),
             children: [
-              // Metrics grid.
+              // Census collection — same wizard as offline; submits directly
+              // to the server while connected.
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: ElevatedButton.icon(
+                  onPressed: () async {
+                    await Navigator.of(context)
+                        .pushNamed(AppRouter.registerCitizenRoute);
+                    _reload();
+                  },
+                  icon: const Icon(Icons.person_add_alt_1, size: 20),
+                  label: const Text(
+                    'Register Citizen',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.navy,
+                    foregroundColor: AppColors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
               Row(
-                children: const [
+                children: [
+                  Expanded(
+                    child: StatCard(
+                      label: 'Registered Today',
+                      value: '${_stats.registrationsToday}',
+                      valueColor: AppColors.navy,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () async {
+                        await Navigator.of(context)
+                            .pushNamed(AppRouter.syncQueueRoute);
+                        _reload();
+                      },
+                      borderRadius: BorderRadius.circular(6),
+                      child: StatCard(
+                        label: 'Pending Sync',
+                        value: '${_stats.pendingSync}',
+                        valueColor: _stats.pendingSync > 0
+                            ? AppColors.warning
+                            : AppColors.success,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Online-only: manual sync of any records queued while offline.
+              ListenableBuilder(
+                listenable: SyncEngine.instance,
+                builder: (context, _) {
+                  final bool syncing =
+                      SyncEngine.instance.status == SyncStatus.syncing;
+                  return SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: syncing ? null : _syncNow,
+                      icon: const Icon(Icons.sync, size: 18),
+                      label: Text(
+                        syncing ? 'Syncing…' : 'Sync Now',
+                        style: const TextStyle(
+                            fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.navy,
+                        side: const BorderSide(color: AppColors.navy),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 28),
+              // Office metrics (placeholder until office APIs are wired).
+              const Row(
+                children: [
                   Expanded(
                     child: StatCard(
                       label: 'Pending Approvals',
@@ -41,28 +205,8 @@ class OnlineDashboardView extends StatelessWidget {
                   SizedBox(width: 12),
                   Expanded(
                     child: StatCard(
-                      label: 'Syncing Alerts',
-                      value: '12',
-                      valueColor: AppColors.danger,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: const [
-                  Expanded(
-                    child: StatCard(
                       label: 'ID Card Requests',
                       value: '7',
-                      valueColor: AppColors.navy,
-                    ),
-                  ),
-                  SizedBox(width: 12),
-                  Expanded(
-                    child: StatCard(
-                      label: 'Reporting Wards',
-                      value: '2',
                       valueColor: AppColors.navy,
                     ),
                   ),
@@ -110,8 +254,14 @@ class OnlineDashboardView extends StatelessWidget {
   }
 }
 
+/// Identity banner: which ward officer, of which municipality, is signed in
+/// — resolved from the session + seeded ward/municipality reference tables
+/// (never a static placeholder), so it's unambiguous whose data this is.
 class _OfficeHeader extends StatelessWidget {
-  const _OfficeHeader();
+  const _OfficeHeader({required this.title, required this.subtitle});
+
+  final String title;
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -123,30 +273,34 @@ class _OfficeHeader extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
           child: Row(
-            children: const [
-              Icon(Icons.account_balance, color: AppColors.navy, size: 34),
-              SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Municipality Office',
-                    style: TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+            children: [
+              const Icon(Icons.account_balance,
+                  color: AppColors.navy, size: 34),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title.isEmpty ? ' ' : title,
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'Kummayak Rural Municipality',
-                    style: TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle.isEmpty ? ' ' : subtitle,
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),

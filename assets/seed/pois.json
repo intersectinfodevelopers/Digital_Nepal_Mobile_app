@@ -1,0 +1,22 @@
+[
+  {"id": "poi-101", "ward_id": "ward-1", "name": "Naxal Bhagawati Temple", "name_np": "नक्साल भगवती मन्दिर", "category": "TEMPLE", "latitude": 27.7152, "longitude": 85.3268, "description": "Historic Bhagawati temple, one of the ward's main shrines."},
+  {"id": "poi-102", "ward_id": "ward-1", "name": "Narayanhiti Palace Museum", "name_np": "नारायणहिटी दरबार संग्रहालय", "category": "HERITAGE", "latitude": 27.7143, "longitude": 85.3188, "description": "Former royal palace, now a national museum."},
+  {"id": "poi-103", "ward_id": "ward-1", "name": "Nag Pokhari", "name_np": "नाग पोखरी", "category": "PARK", "latitude": 27.7133, "longitude": 85.3243, "description": "Historic serpent pond and public square."},
+  {"id": "poi-104", "ward_id": "ward-1", "name": "Nepal Police Headquarters", "name_np": "प्रहरी प्रधान कार्यालय", "category": "GOVERNMENT", "latitude": 27.7166, "longitude": 85.3260, "description": "National police headquarters, Naxal."},
+  {"id": "poi-105", "ward_id": "ward-1", "name": "Grande City Hospital", "name_np": "ग्रान्डे सिटी अस्पताल", "category": "HOSPITAL", "latitude": 27.7180, "longitude": 85.3272, "description": "City branch hospital with 24-hour emergency."},
+  {"id": "poi-106", "ward_id": "ward-1", "name": "Ward 1 Office, Naxal", "name_np": "वडा नं. १ कार्यालय", "category": "GOVERNMENT", "latitude": 27.7148, "longitude": 85.3247, "description": "Ward administrative office — registration desk."},
+
+  {"id": "poi-201", "ward_id": "ward-2", "name": "Garden of Dreams", "name_np": "स्वप्न बगैंचा", "category": "HERITAGE", "latitude": 27.7146, "longitude": 85.3140, "description": "Restored Rana-era neo-classical garden (Kaiser Mahal)."},
+  {"id": "poi-202", "ward_id": "ward-2", "name": "Tridevi Temple", "name_np": "त्रिदेवी मन्दिर", "category": "TEMPLE", "latitude": 27.7150, "longitude": 85.3115, "description": "Three-goddess temple at the Thamel gateway."},
+  {"id": "poi-203", "ward_id": "ward-2", "name": "CIWEC Hospital", "name_np": "सिवेक अस्पताल", "category": "HOSPITAL", "latitude": 27.7168, "longitude": 85.3158, "description": "International clinic and travel-medicine hospital, Lazimpat."},
+  {"id": "poi-204", "ward_id": "ward-2", "name": "Amrit Science Campus", "name_np": "अमृत विज्ञान क्याम्पस", "category": "SCHOOL", "latitude": 27.7188, "longitude": 85.3143, "description": "Tribhuvan University science campus, Lainchaur."},
+  {"id": "poi-205", "ward_id": "ward-2", "name": "Ward 2 Office, Lazimpat", "name_np": "वडा नं. २ कार्यालय", "category": "GOVERNMENT", "latitude": 27.7196, "longitude": 85.3150, "description": "Ward administrative office — registration desk."},
+  {"id": "poi-206", "ward_id": "ward-2", "name": "Bhagwan Bahal", "name_np": "भगवान बहाल", "category": "TEMPLE", "latitude": 27.7176, "longitude": 85.3122, "description": "Ancient Buddhist monastery courtyard in Thamel."},
+
+  {"id": "poi-301", "ward_id": "ward-3", "name": "TU Teaching Hospital", "name_np": "शिक्षण अस्पताल", "category": "HOSPITAL", "latitude": 27.7358, "longitude": 85.3305, "description": "Tribhuvan University Teaching Hospital, Maharajgunj."},
+  {"id": "poi-302", "ward_id": "ward-3", "name": "Maharajgunj Medical Campus", "name_np": "महाराजगन्ज चिकित्सा क्याम्पस", "category": "SCHOOL", "latitude": 27.7352, "longitude": 85.3312, "description": "Institute of Medicine campus."},
+  {"id": "poi-303", "ward_id": "ward-3", "name": "Dhum Varahi Temple", "name_np": "धुम वराही मन्दिर", "category": "TEMPLE", "latitude": 27.7268, "longitude": 85.3368, "description": "Ancient Varaha shrine inside a pipal tree."},
+  {"id": "poi-304", "ward_id": "ward-3", "name": "US Embassy", "name_np": "अमेरिकी दूतावास", "category": "GOVERNMENT", "latitude": 27.7386, "longitude": 85.3283, "description": "Embassy compound, Maharajgunj."},
+  {"id": "poi-305", "ward_id": "ward-3", "name": "Narayan Gopal Chowk", "name_np": "नारायण गोपाल चोक", "category": "OTHER", "latitude": 27.7332, "longitude": 85.3287, "description": "Major junction and local landmark."},
+  {"id": "poi-306", "ward_id": "ward-3", "name": "Ward 3 Office, Maharajgunj", "name_np": "वडा नं. ३ कार्यालय", "category": "GOVERNMENT", "latitude": 27.7345, "longitude": 85.3295, "description": "Ward administrative office — registration desk."}
+]

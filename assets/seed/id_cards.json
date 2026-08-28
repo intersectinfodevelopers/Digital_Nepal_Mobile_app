@@ -1,0 +1,49 @@
+[
+  {
+    "id": "card-0001",
+    "citizen_id": "cit-0002",
+    "card_type": "UNEMPLOYMENT",
+    "status": "INITIATED",
+    "initiated_by": "user-ward1",
+    "initiated_at": "2026-06-20T09:15:00"
+  },
+  {
+    "id": "card-0002",
+    "citizen_id": "cit-0003",
+    "card_type": "DISABILITY",
+    "status": "PENDING_APPROVAL",
+    "initiated_by": "user-ward1",
+    "initiated_at": "2026-06-18T11:00:00"
+  },
+  {
+    "id": "card-0003",
+    "citizen_id": "cit-0001",
+    "card_type": "SENIOR_CITIZEN",
+    "status": "APPROVED",
+    "pdf_url": "https://mock.kathmandu.gov.np/id-cards/card-0003.pdf",
+    "qr_hash": "b7e2a1c94f0d8e35",
+    "initiated_by": "user-ward1",
+    "initiated_at": "2026-05-30T10:00:00",
+    "expires_at": "2031-05-30T00:00:00"
+  },
+  {
+    "id": "card-0004",
+    "citizen_id": "cit-0009",
+    "card_type": "DISABILITY",
+    "status": "COLLECTED",
+    "pdf_url": "https://mock.kathmandu.gov.np/id-cards/card-0004.pdf",
+    "qr_hash": "3f9c0d71ab52e688",
+    "initiated_by": "user-ward1",
+    "initiated_at": "2026-04-12T14:30:00",
+    "expires_at": "2031-04-12T00:00:00"
+  },
+  {
+    "id": "card-0005",
+    "citizen_id": "cit-0006",
+    "card_type": "FARMER",
+    "status": "REJECTED",
+    "reason": "Land ownership document missing",
+    "initiated_by": "user-ward1",
+    "initiated_at": "2026-06-01T08:45:00"
+  }
+]

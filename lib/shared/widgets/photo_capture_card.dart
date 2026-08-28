@@ -69,41 +69,45 @@ class _EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        DashedBorderBox(
-          child: SizedBox(
-            height: 230,
-            width: double.infinity,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: AppColors.navy,
-                    borderRadius: BorderRadius.circular(8),
+        GestureDetector(
+          onTap: onTakePhoto,
+          behavior: HitTestBehavior.opaque,
+          child: DashedBorderBox(
+            child: SizedBox(
+              height: 230,
+              width: double.infinity,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.navy,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.photo_camera,
+                        color: AppColors.white, size: 24),
                   ),
-                  child: const Icon(Icons.photo_camera,
-                      color: AppColors.white, size: 24),
-                ),
-                const SizedBox(height: 14),
-                const Text(
-                  'Take photo or upload',
-                  style: TextStyle(
-                    color: AppColors.textDark,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                  const SizedBox(height: 14),
+                  const Text(
+                    'Take photo or upload',
+                    style: TextStyle(
+                      color: AppColors.textDark,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  maxSizeLabel,
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
+                  const SizedBox(height: 6),
+                  Text(
+                    maxSizeLabel,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

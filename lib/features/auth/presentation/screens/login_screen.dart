@@ -1,12 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../core/session/session_manager.dart';
+import '../../../../data/datasources/remote/remote_api.dart';
+import '../../../../shared/widgets/app_snack_bar.dart';
 import '../../../../shared/widgets/flag_badge.dart';
 import '../../../../shared/widgets/labeled_text_field.dart';
 import '../../../../shared/widgets/primary_button.dart';
+import '../../bloc/auth_cubit.dart';
 
 /// Sign-in screen shown after the splash screen.
+///
+/// The layout is untouched — sign-in is wired to [AuthCubit] / RemoteApi.login
+/// only. The "Email Address" field doubles as the username field for staff
+/// accounts (e.g. ward1_admin / password).
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -18,22 +28,50 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
+  late final AuthCubit _authCubit =
+      AuthCubit(getIt<RemoteApi>(), getIt<SessionManager>());
+
   bool _rememberMe = false;
   bool _obscurePassword = true;
 
   @override
   void dispose() {
+    _authCubit.close();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
   void _onSignIn() {
-    Navigator.of(context).pushReplacementNamed(AppRouter.homeRoute);
+    if (_authCubit.state is AuthLoading) return;
+    _authCubit.login(_emailController.text, _passwordController.text);
+  }
+
+  void _onAuthChanged(BuildContext context, AuthState state) {
+    switch (state) {
+      case AuthAuthenticated(:final user):
+        Navigator.of(context).pushReplacementNamed(
+          user.isMobileRole
+              ? AppRouter.homeRoute
+              : AppRouter.webPlaceholderRoute,
+        );
+      case AuthError(:final message):
+        showAppSnackBar(context, message, color: AppColors.crimson);
+      default:
+        break;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    return BlocListener<AuthCubit, AuthState>(
+      bloc: _authCubit,
+      listener: _onAuthChanged,
+      child: _buildScaffold(context),
+    );
+  }
+
+  Widget _buildScaffold(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.white,
       body: Column(

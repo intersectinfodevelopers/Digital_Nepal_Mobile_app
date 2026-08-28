@@ -1,0 +1,171 @@
+{
+  "province": "Bagmati",
+  "municipality": {
+    "id": "mun-ktm",
+    "name": "Kathmandu Metropolitan City",
+    "type": "METROPOLITAN",
+    "province": "Bagmati"
+  },
+  "wards": [
+    {
+      "id": "ward-1",
+      "municipality_id": "mun-ktm",
+      "ward_no": 1
+    },
+    {
+      "id": "ward-2",
+      "municipality_id": "mun-ktm",
+      "ward_no": 2
+    },
+    {
+      "id": "ward-3",
+      "municipality_id": "mun-ktm",
+      "ward_no": 3
+    },
+    {
+      "id": "ward-4",
+      "municipality_id": "mun-ktm",
+      "ward_no": 4
+    },
+    {
+      "id": "ward-5",
+      "municipality_id": "mun-ktm",
+      "ward_no": 5
+    },
+    {
+      "id": "ward-6",
+      "municipality_id": "mun-ktm",
+      "ward_no": 6
+    },
+    {
+      "id": "ward-7",
+      "municipality_id": "mun-ktm",
+      "ward_no": 7
+    },
+    {
+      "id": "ward-8",
+      "municipality_id": "mun-ktm",
+      "ward_no": 8
+    },
+    {
+      "id": "ward-9",
+      "municipality_id": "mun-ktm",
+      "ward_no": 9
+    },
+    {
+      "id": "ward-10",
+      "municipality_id": "mun-ktm",
+      "ward_no": 10
+    },
+    {
+      "id": "ward-11",
+      "municipality_id": "mun-ktm",
+      "ward_no": 11
+    },
+    {
+      "id": "ward-12",
+      "municipality_id": "mun-ktm",
+      "ward_no": 12
+    },
+    {
+      "id": "ward-13",
+      "municipality_id": "mun-ktm",
+      "ward_no": 13
+    },
+    {
+      "id": "ward-14",
+      "municipality_id": "mun-ktm",
+      "ward_no": 14
+    },
+    {
+      "id": "ward-15",
+      "municipality_id": "mun-ktm",
+      "ward_no": 15
+    },
+    {
+      "id": "ward-16",
+      "municipality_id": "mun-ktm",
+      "ward_no": 16
+    },
+    {
+      "id": "ward-17",
+      "municipality_id": "mun-ktm",
+      "ward_no": 17
+    },
+    {
+      "id": "ward-18",
+      "municipality_id": "mun-ktm",
+      "ward_no": 18
+    },
+    {
+      "id": "ward-19",
+      "municipality_id": "mun-ktm",
+      "ward_no": 19
+    },
+    {
+      "id": "ward-20",
+      "municipality_id": "mun-ktm",
+      "ward_no": 20
+    },
+    {
+      "id": "ward-21",
+      "municipality_id": "mun-ktm",
+      "ward_no": 21
+    },
+    {
+      "id": "ward-22",
+      "municipality_id": "mun-ktm",
+      "ward_no": 22
+    },
+    {
+      "id": "ward-23",
+      "municipality_id": "mun-ktm",
+      "ward_no": 23
+    },
+    {
+      "id": "ward-24",
+      "municipality_id": "mun-ktm",
+      "ward_no": 24
+    },
+    {
+      "id": "ward-25",
+      "municipality_id": "mun-ktm",
+      "ward_no": 25
+    },
+    {
+      "id": "ward-26",
+      "municipality_id": "mun-ktm",
+      "ward_no": 26
+    },
+    {
+      "id": "ward-27",
+      "municipality_id": "mun-ktm",
+      "ward_no": 27
+    },
+    {
+      "id": "ward-28",
+      "municipality_id": "mun-ktm",
+      "ward_no": 28
+    },
+    {
+      "id": "ward-29",
+      "municipality_id": "mun-ktm",
+      "ward_no": 29
+    },
+    {
+      "id": "ward-30",
+      "municipality_id": "mun-ktm",
+      "ward_no": 30
+    },
+    {
+      "id": "ward-31",
+      "municipality_id": "mun-ktm",
+      "ward_no": 31
+    },
+    {
+      "id": "ward-32",
+      "municipality_id": "mun-ktm",
+      "ward_no": 32
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+[
+  {
+    "id": "grv-0001",
+    "citizen_id": "cit-0004",
+    "tracking_code": "GRV-2026-000101",
+    "category": "DATA_INACCURACY",
+    "description": "Date of birth recorded incorrectly during registration.",
+    "status": "RECEIVED",
+    "filed_by": "user-ward1",
+    "filed_at": "2026-07-01T10:20:00"
+  },
+  {
+    "id": "grv-0002",
+    "citizen_id": "cit-0002",
+    "tracking_code": "GRV-2026-000102",
+    "category": "ID_CARD_ISSUE",
+    "description": "Unemployment ID card not received after approval.",
+    "status": "IN_PROGRESS",
+    "filed_by": "user-ward1",
+    "filed_at": "2026-06-25T15:05:00"
+  },
+  {
+    "id": "grv-0003",
+    "citizen_id": "cit-0007",
+    "tracking_code": "GRV-2026-000103",
+    "category": "BENEFIT_DENIAL",
+    "description": "Senior citizen allowance denied despite meeting the age criteria.",
+    "status": "CLOSED",
+    "filed_by": "user-ward1",
+    "filed_at": "2026-05-10T09:00:00",
+    "closed_at": "2026-06-28T12:00:00"
+  }
+]

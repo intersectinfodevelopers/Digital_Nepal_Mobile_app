@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme/app_theme.dart';
+import '../../core/sync/connectivity_monitor.dart';
 
 /// Full-width status strip shown at the top of field screens.
 ///
@@ -47,6 +48,22 @@ class ConnectivityBanner extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// [ConnectivityBanner] driven by the real [ConnectivityMonitor] — drop it at
+/// the top of any screen and it tracks online/offline live.
+class LiveConnectivityBanner extends StatelessWidget {
+  const LiveConnectivityBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<bool>(
+      stream: ConnectivityMonitor.instance.changes,
+      initialData: ConnectivityMonitor.instance.isOnline,
+      builder: (context, snapshot) =>
+          ConnectivityBanner(isOnline: snapshot.data ?? false),
     );
   }
 }

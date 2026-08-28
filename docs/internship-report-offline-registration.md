@@ -108,9 +108,11 @@ step indicator, and the Back/Next bar.
 These are intentionally stubbed so the app compiles and is demoable now, with a
 clear seam for the real implementation:
 
-- **Camera/upload** — "Take Photo" advances the capture state but does not open a
-  real camera yet. Needs an `image_picker` (or `camera`) plugin wired into the
-  controller's `takePhoto()`.
+- **Camera/upload** — ✅ **Now real.** Uses the `image_picker` plugin via
+  `lib/core/media/image_picker_service.dart`. Tapping the photo area opens a
+  Camera / Upload-from-Gallery sheet; the picked image is shown in the
+  preview (Use Photo / Retake) and its file path is stored on the draft. iOS
+  permission strings were added to `Info.plist`.
 - **GPS** — "Capture Location" fills in the design's sample coordinates after a
   short delay. Needs the real `LocationService`/`geolocator` injected via the
   existing `captureLocation` callback. (Manual entry already fully works.)
@@ -122,7 +124,7 @@ clear seam for the real implementation:
 
 ## 6. Next steps (proposed)
 
-1. Add `image_picker` and store the captured photo path on the draft.
+1. ~~Add `image_picker` and store the captured photo path on the draft.~~ ✅ Done.
 2. Inject the real GPS service into the controller.
 3. Persist the draft to the local DB and feed it into the sync queue.
 4. Add form validation before allowing "Next"/"Submit".
@@ -137,3 +139,100 @@ flutter pub get
 flutter analyze        # 0 errors, 0 warnings in the new code
 flutter run            # Dashboard (offline) → "Register Citizen"
 ```
+
+---
+
+# Addendum — OTP Verification (2026-06-18)
+
+## A. What I did
+Built the **Verify OTP screen** from the `otp/*` designs as part of the
+forgot-password flow. The single screen reproduces all five design states:
+
+- **default** — empty boxes, first cell focused, disabled grey "Verify",
+  "Resend code in 00:45"
+- **typing** — partially filled, "Verify" stays disabled until 6 digits
+- **error** — red box outlines + "Invalid code. Please try again."
+- **resend** — when the countdown hits zero, the timer text becomes a tappable
+  red "Resend verification code"
+- **success** — check badge, "Verification Successful", "Continue" → dashboard
+
+## B. How it works
+- New reusable widget **`lib/shared/widgets/otp_input_field.dart`**
+  (`OtpInputField`): a row of single-digit boxes that auto-advance while typing,
+  step back on backspace, support paste, and expose `onChanged` / `onCompleted`
+  plus `hasError` / `enabled` flags. Reusable for any PIN/OTP entry.
+- New screen **`lib/features/auth/presentation/screens/otp_verification_screen.dart`**:
+  holds the stage (`input` → `verifying` → `success`), the error flag, and a
+  1-second `Timer` countdown for resend.
+- **Flow wiring:** Forgot Password → "Send Reset Link" now navigates to
+  `/verify-otp` (route added in `app_router.dart`, accepts an `OtpArgs` with the
+  masked destination). On success, "Continue" routes to the dashboard.
+
+## C. Simulated / not yet real
+- Verification is checked against a demo code **`123456`** (any other 6 digits
+  shows the error state, so the error UI is demoable). Replace this with the real
+  verify API call. Resend currently just restarts the timer + shows a snackbar;
+  wire it to the real resend endpoint.
+
+## D. Try it
+`flutter run` → Login → "Forgot password?" → enter email → "Send Reset Link" →
+enter `123456` to see success, or any other digits to see the error state; wait
+45s to see the resend link enable.
+
+---
+
+# Addendum — Census MVP per Concept Document v1.0 (2026-07-02)
+
+## A. What I did
+Received the official **Digital Nepal Citizen Ecosystem — Complete Concept
+Document v1.0** and implemented the Flutter mobile (platform-mobile) portion
+of its MVP:
+
+1. **Full 10-step census wizard** (doc §7.2 order): Consent → Core Identity →
+   Family → Employment → Education → Disability → Household → Photograph →
+   GPS → Review & Submit. Per-step validation blocks Next on missing required
+   fields (consent, identity core, employment category, photo).
+2. **Real offline-first storage** — sqflite database (`citizen_records`) with
+   the doc §9.1 sync-state fields: `local_record_id` (client UUID),
+   `version_number`, `sync_status` pending/synced/conflict/failed. Duplicate
+   citizenship numbers are a hard stop (UNIQUE index on sanitized number —
+   doc §9.2).
+3. **Sync engine with the doc's idempotency pattern** — the batch UUID is
+   generated once, persisted locally *before* the first transmission attempt,
+   and reused on every retry so the server PK deduplicates (doc §4.2/§6.6).
+   Auto-sync fires on reconnect (connectivity_plus listener); manual
+   Force Sync works from the dashboard and the new Sync Queue screen.
+4. **Online/offline branching** (doc §7.2 steps 8–9): online → direct
+   POST /api/v1/citizens then stored as synced; offline (or connection drop
+   mid-request) → queued pending.
+5. **Live dashboard** — Registrations Today / Pending Sync / Offline Records
+   and Recent Activity now come from the real database; last-synced timestamp
+   from the engine. "View Queue" opens the new Sync Queue screen.
+6. **Network layer** — dio client with typed error mapping, bearer-token
+   interceptor reading JWT from flutter_secure_storage, endpoint catalogue
+   matching the doc's /api/v1/ paths.
+7. **Payload mapping 1:1 to the server DDL** — field names (name_en,
+   citizenship_no_norm, employment_profile.sub_fields, severity_body, …)
+   match Part 5 so the Spring Batch processor needs no translation.
+
+## B. Architecture decisions
+- **Swappable uploader**: `SyncUploader.forFlavor()` returns a simulated
+  uploader in the development flavor and the real dio-backed one otherwise —
+  the backend URL/JWT can be dropped in with zero UI changes.
+- Modules modelled as small immutable value objects (CoreIdentity, FamilyInfo,
+  EmploymentInfo, HouseholdInfo, ConsentInfo) held by `RegistrationDraft`.
+- Employment sub-fields are data-driven per category (doc §3.2), stored as a
+  map that serializes into the JSONB `sub_fields` column.
+
+## C. Simulated / deferred (per doc Phase 2 or pending backend)
+- Server calls are simulated in the dev flavor (no municipality server yet).
+- JWT login flow: interceptor + storage ready; login screen still demo-mode.
+- GPS uses sample coordinates until geolocator is added (seam ready).
+- On-device AES-256 encryption of the SQLite payload, conflict-resolution UI,
+  QR scanning (mobile_scanner), biometric consent (local_auth) — next phase.
+
+## D. Verification
+- `flutter analyze`: **No issues found** across the whole project.
+- iOS pods installed for connectivity_plus, sqflite, flutter_secure_storage.
+- Manual flow: register offline → record pending in queue + dashboard stats
+  update → Force Sync / reconnect → record marked Synced, last-synced updates.

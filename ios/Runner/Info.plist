@@ -66,5 +66,11 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Location is captured (with consent) to map the citizen's household for municipal planning.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>This app needs camera access to capture the citizen's photograph.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>This app needs photo library access to upload the citizen's photograph.</string>
 </dict>
 </plist>

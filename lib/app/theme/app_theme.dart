@@ -23,6 +23,9 @@ class AppColors {
   /// Default border colour for input fields and dividers.
   static const Color border = Color(0xFFD0D5DD);
 
+  /// Darker grey border used to outline emphasised cards (e.g. citizen info).
+  static const Color borderDark = Color(0xFF9CA3AF);
+
   /// Muted surface used for cards and secondary panels.
   static const Color surface = Color(0xFFEDEDED);
 

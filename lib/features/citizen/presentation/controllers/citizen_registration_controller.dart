@@ -1,39 +1,50 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show FileImage, ImageProvider;
 
-import '../../../../core/constants/enums.dart';
-import '../../domain/entities/registration_draft.dart';
+import '../../../../core/error/exceptions.dart';
+import '../../../../core/location/location_service.dart';
 import '../../../../shared/widgets/photo_capture_card.dart';
+import '../../data/repositories/citizen_repository_impl.dart';
+import '../../domain/entities/registration_draft.dart';
+import '../../domain/repositories/citizen_repository.dart';
+import '../../domain/usecases/register_citizen.dart';
 
-/// Drives the multi-step offline citizen-registration wizard.
+/// Drives the multi-step census registration wizard (doc §7.2 sequence:
+/// consent → identity → modules → photo → GPS → confirm).
 ///
-/// Owns the [RegistrationDraft] (the form data) plus transient UI state — the
-/// current step, photo-capture stage and busy flags — and exposes intent
-/// methods the step widgets call. State changes are broadcast via
-/// [ChangeNotifier] so the host rebuilds with `ListenableBuilder`.
-///
-/// Persistence and location are injected as plain callbacks so the controller
-/// stays free of plugin imports: the offline build wires no-op/simulated
-/// implementations today, and the online build can pass real datasource and
-/// `LocationService` calls later without changing this class.
+/// Owns the [RegistrationDraft], step navigation, per-step validation, and
+/// submission through the [RegisterCitizen] usecase, which handles the
+/// online-direct vs. offline-queue branching. GPS capture stays an injectable
+/// callback until the geolocator plugin is added.
 class CitizenRegistrationController extends ChangeNotifier {
   CitizenRegistrationController({
-    Future<void> Function(RegistrationDraft draft)? onSaveDraft,
+    RegisterCitizen? registerCitizen,
     Future<({double latitude, double longitude, double accuracy})> Function()?
         captureLocation,
-  })  : _onSaveDraft = onSaveDraft,
+  })  : _registerCitizen =
+            registerCitizen ?? RegisterCitizen(CitizenRepositoryImpl()),
         _captureLocation = captureLocation;
 
-  final Future<void> Function(RegistrationDraft draft)? _onSaveDraft;
+  final RegisterCitizen _registerCitizen;
   final Future<({double latitude, double longitude, double accuracy})>
       Function()? _captureLocation;
 
-  static const int totalSteps = 4;
   static const List<String> stepLabels = [
-    'Disability',
-    'Photograph',
+    'Consent',
+    'Identity',
+    'Family',
+    'Employment',
     'Education',
+    'Disability',
+    'Household',
+    'Photograph',
     'Location',
+    'Review',
   ];
+
+  static int get totalSteps => stepLabels.length;
 
   RegistrationDraft _draft = const RegistrationDraft();
   RegistrationDraft get draft => _draft;
@@ -46,13 +57,72 @@ class CitizenRegistrationController extends ChangeNotifier {
   PhotoCaptureStatus _photoStatus = PhotoCaptureStatus.empty;
   PhotoCaptureStatus get photoStatus => _photoStatus;
 
+  String? _pendingPhotoPath;
+  ImageProvider? get capturedImage =>
+      _pendingPhotoPath != null ? FileImage(File(_pendingPhotoPath!)) : null;
+
   bool _isCapturingLocation = false;
   bool get isCapturingLocation => _isCapturingLocation;
 
   bool _isSubmitting = false;
   bool get isSubmitting => _isSubmitting;
 
-  // --- Navigation --------------------------------------------------------
+  // --- Navigation & validation -------------------------------------------
+
+  /// Error message blocking the current step, or null when it may advance.
+  String? validateStep(int step) {
+    switch (step) {
+      case 0:
+        if (!_draft.consent.accepted) {
+          return 'Citizen consent must be recorded before continuing.';
+        }
+        if (_draft.consent.channel == null) {
+          return 'Select how consent was collected.';
+        }
+        return null;
+      case 1:
+        final id = _draft.identity;
+        if (id.nameEn.trim().isEmpty) return 'Full name (English) is required.';
+        if (id.nameNp.trim().isEmpty) return 'Full name (Nepali) is required.';
+        if (id.citizenshipNo.trim().isEmpty) {
+          return 'Citizenship number is required.';
+        }
+        if (id.dob == null) return 'Date of birth is required.';
+        if (id.sex == null) return 'Select the citizen\'s sex.';
+        return null;
+      case 3:
+        if (_draft.employment.category == null) {
+          return 'Select an employment category.';
+        }
+        return null;
+      case 4:
+        // education_location_check (§14): NO_FORMAL or abroad ⇒ country
+        // required; otherwise the study ward is required.
+        final level = _draft.educationLevel;
+        if (level != null && level != EducationLevel.noFormal) {
+          if (_draft.studyAbroad && _draft.abroadCountry.trim().isEmpty) {
+            return 'Enter the country of study for education abroad.';
+          }
+          if (!_draft.studyAbroad &&
+              _draft.studyLocationWard.trim().isEmpty) {
+            return 'Enter the ward where the citizen studied.';
+          }
+        }
+        return null;
+      case 5:
+        if (_draft.hasDisability && _draft.disabilityType == null) {
+          return 'Select the disability type.';
+        }
+        return null;
+      case 7:
+        if (!_draft.photoCaptured) {
+          return 'A citizen photograph is required.';
+        }
+        return null;
+      default:
+        return null; // Family, education, household, GPS are optional.
+    }
+  }
 
   void nextStep() {
     if (_currentStep < totalSteps - 1) {
@@ -68,58 +138,67 @@ class CitizenRegistrationController extends ChangeNotifier {
     }
   }
 
-  // --- Step 1: Disability Information ------------------------------------
+  // --- Step 1: Consent -----------------------------------------------------
 
-  void setDisabilityType(DisabilityType? type) {
-    _draft = _draft.copyWith(disabilityType: type);
+  void setConsentAccepted(bool accepted) {
+    _draft = _draft.copyWith(
+      consent: _draft.consent.copyWith(
+        accepted: accepted,
+        recordedAt: accepted ? DateTime.now() : _draft.consent.recordedAt,
+      ),
+    );
     notifyListeners();
   }
 
-  void setSeverityLevel(int level) {
-    _draft = _draft.copyWith(severityLevel: level);
+  void setConsentChannel(ConsentChannel? channel) {
+    _draft =
+        _draft.copyWith(consent: _draft.consent.copyWith(channel: channel));
     notifyListeners();
   }
 
-  void toggleAffectedArea(AffectedArea area) {
-    final updated = Set<AffectedArea>.of(_draft.affectedAreas);
-    if (!updated.add(area)) updated.remove(area);
-    _draft = _draft.copyWith(affectedAreas: updated);
+  // --- Step 2: Core identity ----------------------------------------------
+
+  void updateIdentity(CoreIdentity Function(CoreIdentity) change) {
+    _draft = _draft.copyWith(identity: change(_draft.identity));
     notifyListeners();
   }
 
-  void setCertificateIssued(bool issued) {
-    _draft = _draft.copyWith(certificateIssued: issued);
+  // --- Step 3: Family ------------------------------------------------------
+
+  void updateFamily(FamilyInfo Function(FamilyInfo) change) {
+    _draft = _draft.copyWith(family: change(_draft.family));
     notifyListeners();
   }
 
-  // --- Step 2: Citizen Photograph ---------------------------------------
+  // --- Step 4: Employment --------------------------------------------------
 
-  /// Stand-in for taking/uploading a photo. Wire a camera/gallery plugin
-  /// (e.g. image_picker) here and store the returned file path on the draft.
-  void takePhoto() {
-    _photoStatus = PhotoCaptureStatus.preview;
+  void setEmploymentCategory(EmploymentCategory? category) {
+    // Sub-fields are category-specific — reset them on a category change.
+    _draft = _draft.copyWith(
+      employment:
+          EmploymentInfo(category: category, incomeBand: _draft.employment.incomeBand),
+    );
     notifyListeners();
   }
 
-  void useCapturedPhoto() {
-    _photoStatus = PhotoCaptureStatus.confirmed;
-    _draft = _draft.copyWith(photoCaptured: true);
+  void setEmploymentIncomeBand(IncomeBand? band) {
+    _draft = _draft.copyWith(
+        employment: _draft.employment.copyWith(incomeBand: band));
     notifyListeners();
   }
 
-  void retakePhoto() {
-    _photoStatus = PhotoCaptureStatus.empty;
-    _draft = _draft.copyWith(photoCaptured: false);
-    notifyListeners();
+  void setEmploymentSubField(String key, String value) {
+    final updated = Map<String, String>.of(_draft.employment.subFields);
+    if (value.trim().isEmpty) {
+      updated.remove(key);
+    } else {
+      updated[key] = value;
+    }
+    _draft = _draft.copyWith(
+        employment: _draft.employment.copyWith(subFields: updated));
   }
 
-  void replacePhoto() {
-    _photoStatus = PhotoCaptureStatus.empty;
-    _draft = _draft.copyWith(photoCaptured: false);
-    notifyListeners();
-  }
-
-  // --- Step 3: Education Details -----------------------------------------
+  // --- Step 5: Education ----------------------------------------------------
 
   void setEducationLevel(EducationLevel? level) {
     _draft = _draft.copyWith(educationLevel: level);
@@ -139,13 +218,97 @@ class CitizenRegistrationController extends ChangeNotifier {
     _draft = _draft.copyWith(studyLocation: value);
   }
 
-  // --- Step 4: GPS & Map -------------------------------------------------
+  void setStudyAbroad(bool value) {
+    _draft = _draft.copyWith(studyAbroad: value);
+    notifyListeners();
+  }
+
+  void setAbroadCountry(String value) {
+    _draft = _draft.copyWith(abroadCountry: value);
+  }
+
+  void setStudyLocationWard(String value) {
+    _draft = _draft.copyWith(studyLocationWard: value);
+  }
+
+  // --- Step 6: Disability ----------------------------------------------------
+
+  void setHasDisability(bool value) {
+    _draft = _draft.copyWith(hasDisability: value);
+    notifyListeners();
+  }
+
+  void setDisabilityType(DisabilityType? type) {
+    _draft = _draft.copyWith(disabilityType: type);
+    notifyListeners();
+  }
+
+  void setSeverityLevel(int level) {
+    _draft = _draft.copyWith(severityLevel: level);
+    notifyListeners();
+  }
+
+  void toggleAffectedArea(AffectedArea area) {
+    final updated = Set<AffectedArea>.of(_draft.affectedAreas);
+    if (!updated.add(area)) updated.remove(area);
+    final other = updated.contains(AffectedArea.other)
+        ? _draft.affectedAreaOther
+        : '';
+    _draft = _draft.copyWith(affectedAreas: updated, affectedAreaOther: other);
+    notifyListeners();
+  }
+
+  void setAffectedAreaOther(String value) {
+    _draft = _draft.copyWith(affectedAreaOther: value);
+  }
+
+  void setCertificateIssued(bool issued) {
+    _draft = _draft.copyWith(certificateIssued: issued);
+    notifyListeners();
+  }
+
+  // --- Step 7: Household -----------------------------------------------------
+
+  void updateHousehold(HouseholdInfo Function(HouseholdInfo) change) {
+    _draft = _draft.copyWith(household: change(_draft.household));
+    notifyListeners();
+  }
+
+  // --- Step 8: Photograph ----------------------------------------------------
+
+  void setCapturedImage(String path) {
+    _pendingPhotoPath = path;
+    _photoStatus = PhotoCaptureStatus.preview;
+    notifyListeners();
+  }
+
+  void useCapturedPhoto() {
+    _photoStatus = PhotoCaptureStatus.confirmed;
+    _draft = _draft.copyWith(photoCaptured: true, photoPath: _pendingPhotoPath);
+    notifyListeners();
+  }
+
+  void retakePhoto() {
+    _pendingPhotoPath = null;
+    _photoStatus = PhotoCaptureStatus.empty;
+    _draft = _draft.copyWith(photoCaptured: false);
+    notifyListeners();
+  }
+
+  void replacePhoto() => retakePhoto();
+
+  // --- Step 9: GPS (voluntary) ----------------------------------------------
 
   Future<void> captureLocation() async {
     _isCapturingLocation = true;
     notifyListeners();
 
-    final fix = await (_captureLocation?.call() ?? _simulatedFix());
+    // Injected callback (tests) → real GPS → simulated fix as last resort so
+    // field capture keeps working on devices without a usable fix.
+    final fix = await (_captureLocation?.call() ??
+        const LocationService().currentFix().then(
+              (f) async => f ?? await _simulatedFix(),
+            ));
     _draft = _draft.copyWith(
       latitude: fix.latitude,
       longitude: fix.longitude,
@@ -164,25 +327,22 @@ class CitizenRegistrationController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // --- Submit ------------------------------------------------------------
+  // --- Submit -----------------------------------------------------------------
 
-  /// Saves the draft to the offline queue. Returns true on success.
-  Future<bool> submit() async {
+  /// Submits the registration. Returns the outcome, or rethrows
+  /// [DuplicateRecordException]/[AppException] for the screen to present.
+  Future<SubmissionOutcome> submit() async {
     _isSubmitting = true;
     notifyListeners();
-
-    _draft = _draft.copyWith(syncStatus: SyncStatus.pending);
-    if (_onSaveDraft != null) {
-      await _onSaveDraft(_draft);
+    try {
+      return await _registerCitizen(_draft);
+    } finally {
+      _isSubmitting = false;
+      notifyListeners();
     }
-
-    _isSubmitting = false;
-    notifyListeners();
-    return true;
   }
 
-  /// Default coordinates (matching the design mock) used until a real GPS
-  /// service is injected.
+  /// Default coordinates (design mock) until a real GPS service is injected.
   Future<({double latitude, double longitude, double accuracy})>
       _simulatedFix() async {
     await Future<void>.delayed(const Duration(milliseconds: 600));

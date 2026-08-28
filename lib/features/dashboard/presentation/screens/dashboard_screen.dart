@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/constants/app_assets.dart';
 import '../../../../core/sync/connectivity_monitor.dart';
+import '../../../../features/citizen/presentation/screens/citizen_list_view.dart';
+import '../../../../features/map/screens/ward_map_tab.dart';
+import '../../../../features/shell/profile_tab.dart';
+import '../../../../features/shell/services_tab.dart';
 import '../../../../shared/widgets/app_bottom_nav_bar.dart';
 import '../views/offline_dashboard_view.dart';
 import '../views/online_dashboard_view.dart';
@@ -13,12 +17,10 @@ import '../views/online_dashboard_view.dart';
 /// (Dashboard) tab switches between the connected [OnlineDashboardView] and the
 /// field [OfflineDashboardView] based on the [ConnectivityMonitor] stream.
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({
-    super.key,
-    this.connectivityMonitor = const ConnectivityMonitor(),
-  });
+  const DashboardScreen({super.key, this.connectivityMonitor});
 
-  final ConnectivityMonitor connectivityMonitor;
+  /// Injectable for tests; defaults to the shared singleton.
+  final ConnectivityMonitor? connectivityMonitor;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -31,11 +33,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     AppNavItem(iconAsset: AppAssets.navDashboard, label: 'Dashboard'),
     AppNavItem(iconAsset: AppAssets.navCitizen, label: 'Citizen'),
     AppNavItem(iconAsset: AppAssets.navMap, label: 'Map'),
-    AppNavItem(
-      iconAsset: AppAssets.navServices,
-      label: 'Services',
-      badgeCount: 3,
-    ),
+    AppNavItem(iconAsset: AppAssets.navServices, label: 'Services'),
     AppNavItem(iconAsset: AppAssets.navProfile, label: 'Profile'),
   ];
 
@@ -46,11 +44,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: IndexedStack(
         index: _currentIndex,
         children: [
-          _DashboardTab(connectivityMonitor: widget.connectivityMonitor),
-          const _PlaceholderTab(title: 'Citizen'),
-          const _PlaceholderTab(title: 'Map'),
-          const _PlaceholderTab(title: 'Services'),
-          const _PlaceholderTab(title: 'Profile'),
+          _DashboardTab(
+            connectivityMonitor:
+                widget.connectivityMonitor ?? ConnectivityMonitor.instance,
+          ),
+          const CitizenListView(),
+          const WardMapTab(),
+          const ServicesTab(),
+          const ProfileTab(),
         ],
       ),
       bottomNavigationBar: AppBottomNavBar(
@@ -72,9 +73,9 @@ class _DashboardTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return StreamBuilder<bool>(
       stream: connectivityMonitor.changes,
-      initialData: true,
+      initialData: connectivityMonitor.isOnline,
       builder: (context, snapshot) {
-        final bool isOnline = snapshot.data ?? true;
+        final bool isOnline = snapshot.data ?? false;
         return isOnline
             ? const OnlineDashboardView()
             : const OfflineDashboardView();
@@ -83,25 +84,3 @@ class _DashboardTab extends StatelessWidget {
   }
 }
 
-/// Lightweight stand-in for tabs whose screens are not built yet.
-class _PlaceholderTab extends StatelessWidget {
-  const _PlaceholderTab({required this.title});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: Text(
-          '$title — coming soon',
-          style: const TextStyle(
-            color: AppColors.textMuted,
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-}
