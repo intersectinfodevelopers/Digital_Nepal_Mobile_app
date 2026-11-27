@@ -10,6 +10,13 @@ class SecureStorageService {
   static const String accessTokenKey = 'access_token';
   static const String refreshTokenKey = 'refresh_token';
 
+  /// JSON-encoded [UserAccount] cached alongside the tokens so the session
+  /// (role, jurisdiction) can be restored synchronously on app relaunch,
+  /// without a network round trip. A real backend still owns the source of
+  /// truth — this cache is only ever written right after a successful
+  /// login/refresh, never trusted blindly beyond that.
+  static const String userKey = 'current_user';
+
   Future<void> write(String key, String value) =>
       _storage.write(key: key, value: value);
 
@@ -20,5 +27,6 @@ class SecureStorageService {
   Future<void> clearTokens() async {
     await delete(accessTokenKey);
     await delete(refreshTokenKey);
+    await delete(userKey);
   }
 }

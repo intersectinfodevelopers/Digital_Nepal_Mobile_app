@@ -52,25 +52,41 @@ void main() {
 
   group('auth', () {
     test('valid credentials sign in; role comes from the seed', () async {
-      final auth = await api.login('ward1_admin', 'password');
+      final auth =
+          await api.login('ward9.kummayak@kummayak.local', 'ward9pass');
       expect(auth.user.role, UserRole.wardAdmin);
       expect(auth.accessToken, isNotEmpty);
+    });
+
+    test('all four RBAC demo accounts authenticate as their own role',
+        () async {
+      final central =
+          await api.login('nepal.central@nepal.gov', 'centralpass');
+      expect(central.user.role, UserRole.centralAdmin);
+
+      final province =
+          await api.login('koshi.province@koshi.nepal', 'provincepass');
+      expect(province.user.role, UserRole.provinceAdmin);
+
+      final municipality = await api.login(
+          'admin.mun-35@mun-35.local', 'municipalitypass');
+      expect(municipality.user.role, UserRole.localBodyAdmin);
     });
 
     test('wrong password → invalid credentials, 5 strikes → locked', () async {
       for (var attempt = 0; attempt < 4; attempt++) {
         await expectLater(
-          api.login('ward2_admin', 'wrong'),
+          api.login('nepal.central@nepal.gov', 'wrong'),
           throwsA(isA<AuthInvalidCredentialsFailure>()),
         );
       }
       await expectLater(
-        api.login('ward2_admin', 'wrong'),
+        api.login('nepal.central@nepal.gov', 'wrong'),
         throwsA(isA<AuthAccountLockedFailure>()),
       );
       // Even the right password is refused once locked.
       await expectLater(
-        api.login('ward2_admin', 'password'),
+        api.login('nepal.central@nepal.gov', 'centralpass'),
         throwsA(isA<AuthAccountLockedFailure>()),
       );
     });

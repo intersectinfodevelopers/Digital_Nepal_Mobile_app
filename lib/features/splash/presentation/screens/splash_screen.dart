@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/router/app_router.dart';
 import '../../../../app/theme/app_theme.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../core/session/session_manager.dart';
 import '../../../../shared/widgets/flag_badge.dart';
 import '../widgets/dotted_spinner.dart';
 
@@ -16,10 +18,19 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    // Move on to the app once the splash has been shown.
+    // Move on to the app once the splash has been shown. `main()` already
+    // awaited SessionManager.restoreSession() before runApp, so a
+    // previously signed-in user goes straight to their own dashboard
+    // instead of being forced through the login screen again.
     Future<void>.delayed(const Duration(seconds: 3), () {
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(AppRouter.loginRoute);
+      final user = getIt<SessionManager>().currentUser;
+      final destination = user == null
+          ? AppRouter.loginRoute
+          : (user.isMobileRole
+              ? AppRouter.homeRoute
+              : AppRouter.webPlaceholderRoute);
+      Navigator.of(context).pushReplacementNamed(destination);
     });
   }
 

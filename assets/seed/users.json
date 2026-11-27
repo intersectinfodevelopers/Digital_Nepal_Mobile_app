@@ -1,29 +1,19 @@
 [
   {
     "id": "user-ward1",
-    "username": "ward1_admin",
-    "password": "password",
-    "full_name": "Ward 1 Admin (Naxal)",
+    "username": "ward9.kummayak@kummayak.local",
+    "password": "ward9pass",
+    "full_name": "Ward 9 Admin",
     "role": "WARD_ADMIN",
     "jurisdiction_type": "WARD",
-    "ward_id": "ward-1",
-    "municipality_id": "mun-ktm"
-  },
-  {
-    "id": "user-ward2",
-    "username": "ward2_admin",
-    "password": "password",
-    "full_name": "Ward 2 Admin (Lazimpat)",
-    "role": "WARD_ADMIN",
-    "jurisdiction_type": "WARD",
-    "ward_id": "ward-2",
+    "ward_id": "ward-9",
     "municipality_id": "mun-ktm"
   },
   {
     "id": "user-lba",
-    "username": "kathmandu_lba",
-    "password": "password",
-    "full_name": "Kathmandu Local Body Admin",
+    "username": "admin.mun-35@mun-35.local",
+    "password": "municipalitypass",
+    "full_name": "Municipality Admin",
     "role": "LOCAL_BODY_ADMIN",
     "jurisdiction_type": "MUNICIPALITY",
     "ward_id": null,
@@ -31,11 +21,21 @@
   },
   {
     "id": "user-province",
-    "username": "bagmati_province",
-    "password": "password",
-    "full_name": "Bagmati Province Admin",
+    "username": "koshi.province@koshi.nepal",
+    "password": "provincepass",
+    "full_name": "Province Admin",
     "role": "PROVINCE_ADMIN",
     "jurisdiction_type": "PROVINCE",
+    "ward_id": null,
+    "municipality_id": null
+  },
+  {
+    "id": "user-central",
+    "username": "nepal.central@nepal.gov",
+    "password": "centralpass",
+    "full_name": "Central Government Admin",
+    "role": "CENTRAL_ADMIN",
+    "jurisdiction_type": "NATIONAL",
     "ward_id": null,
     "municipality_id": null
   }

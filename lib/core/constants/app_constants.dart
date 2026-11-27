@@ -6,7 +6,9 @@ class AppConstants {
   /// v2: Kathmandu Metropolitan City rebrand + ward POIs + citizen GPS.
   /// v3: real 32-ward structure (was a fictional 9), real OSM ward boundary
   /// geometry (was hand-drawn placeholder shapes).
-  static const int seedVersion = 3;
+  /// v4: demo login credentials replaced with the 4 official RBAC test
+  /// accounts (one per role, including a new CENTRAL_ADMIN account).
+  static const int seedVersion = 4;
 
   /// The mock server injects a synthetic version conflict on every Nth
   /// synced record so the Local Body conflict-resolution UI is testable

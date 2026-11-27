@@ -27,7 +27,7 @@ class WebPlaceholderScreen extends StatelessWidget {
                   size: 56, color: AppColors.navy),
               const SizedBox(height: 20),
               Text(
-                'Hello ${user?.fullName ?? ''}',
+                'Hello, ${user?.fullName ?? ''}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: AppColors.navy,
@@ -35,6 +35,18 @@ class WebPlaceholderScreen extends StatelessWidget {
                   fontWeight: FontWeight.w800,
                 ),
               ),
+              if (user != null) ...[
+                const SizedBox(height: 4),
+                Text(
+                  user.role.label,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               const SizedBox(height: 10),
               const Text(
                 'Province and central analytics live in the Digital Nepal web '
@@ -49,8 +61,8 @@ class WebPlaceholderScreen extends StatelessWidget {
                 onPressed: () async {
                   await getIt<SessionManager>().signOut();
                   if (context.mounted) {
-                    Navigator.of(context)
-                        .pushReplacementNamed(AppRouter.loginRoute);
+                    Navigator.of(context).pushNamedAndRemoveUntil(
+                        AppRouter.loginRoute, (route) => false);
                   }
                 },
               ),
